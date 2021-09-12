@@ -120,8 +120,8 @@ else
 	echo "without xinerama"
 fi
 
-AC_ARG_WITH(dmx, AS_HELP_STRING([--without-dmx],[Disable dmx support.]),
-		[USE_DMX="$withval"], [USE_DMX="yes"])
+AC_ARG_WITH(dmx, AS_HELP_STRING([--with-dmx],[Enable dmx support.]),
+		[USE_DMX="$withval"], [USE_DMX="no"])
 if test "x$USE_DMX" != "xno" ; then
 	PKG_CHECK_MODULES(DPY_DMX, dmx,
 		[SAVE_CPPFLAGS="$CPPFLAGS"
