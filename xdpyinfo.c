@@ -764,7 +764,7 @@ print_XF86VidMode_modeline(
     unsigned int        flags)
 {
     printf("    %6.2f   %4d %4d %4d %4d   %4d %4d %4d %4d ",
-	   (float)dotclock/1000.0,
+	   dotclock/1000.0,
 	   hdisplay, hsyncstart, hsyncend, htotal,
 	   vdisplay, vsyncstart, vsyncend, vtotal);
     if (flags & V_PHSYNC)    printf(" +hsync");
