@@ -76,6 +76,10 @@ in this Software without prior written authorization from The Open Group.
 #  define DMX
 # endif
 
+# if HAVE_X11_EXTENSIONS_XPRESENT_H
+#  define PRESENT
+# endif
+
 #endif
 
 #ifdef WIN32
@@ -136,6 +140,9 @@ in this Software without prior written authorization from The Open Group.
 #endif
 #ifdef DMX
 #include <X11/extensions/dmxext.h>
+#endif
+#ifdef PRESENT
+#include <X11/extensions/Xpresent.h>
 #endif
 #include <X11/Xos.h>
 #include <stdio.h>
@@ -1348,6 +1355,93 @@ static int print_dmx_info(Display *dpy, const char *extname)
 
 #endif /* DMX */
 
+
+#ifdef PRESENT
+static inline void print_present_capabilities(uint32_t capabilities)
+{
+    if (capabilities == PresentCapabilityNone) {
+        fputs("PresentCapabilityNone", stdout);
+    }
+    else {
+        int count = 0;
+
+        if (capabilities & PresentCapabilityAsync) {
+            fputs("PresentCapabilityAsync", stdout);
+            count++;
+            capabilities &= ~PresentCapabilityAsync;
+        }
+        if (capabilities & PresentCapabilityFence) {
+            if (count)
+                fputs(" | ", stdout);
+            fputs("PresentCapabilityFence", stdout);
+            count++;
+            capabilities &= ~PresentCapabilityFence;
+        }
+        if (capabilities & PresentCapabilityUST) {
+            if (count)
+                fputs(" | ", stdout);
+            fputs("PresentCapabilityUST", stdout);
+            count++;
+            capabilities &= ~PresentCapabilityUST;
+        }
+#ifdef PresentCapabilityAsyncMayTear /* added in xorgproto-2023.1 */
+        if (capabilities & PresentCapabilityAsyncMayTear) {
+            if (count)
+                fputs(" | ", stdout);
+            fputs("PresentCapabilityAsyncMayTear", stdout);
+            count++;
+            capabilities &= ~PresentCapabilityAsyncMayTear;
+        }
+#endif
+#ifdef PresentCapabilitySyncobj /* added in xorgproto-2024.1 */
+        if (capabilities & PresentCapabilitySyncobj) {
+            if (count)
+                fputs(" | ", stdout);
+            fputs("PresentCapabilitySyncobj", stdout);
+            count++;
+            capabilities &= ~PresentCapabilitySyncobj;
+        }
+#endif
+        /* Are there any bits left we didn't recognize? */
+        if (capabilities != 0) {
+            for (unsigned int b = 0; b < 32; b++) {
+                uint32_t m = 1U << b;
+
+                if (capabilities & m) {
+                    if (count)
+                        fputs(" | ", stdout);
+                    printf("PresentCapabilityUnknownBit%d", b);
+                    capabilities &= ~m;
+                }
+            }
+        }
+    }
+}
+
+
+static int print_present_info(Display *dpy, const char *extname)
+{
+    int                  opcode, event_base, error_base;
+    int                  major_version, minor_version;
+
+    if (!XPresentQueryExtension(dpy, &opcode, &event_base, &error_base)
+        || !XPresentQueryVersion(dpy, &major_version, &minor_version))
+        return 0;
+    print_standard_extension_info(dpy, extname, major_version, minor_version);
+
+    for (int i = 0; i < ScreenCount (dpy); i++) {
+        Window screen_root = RootWindow(dpy, i);
+        uint32_t capabilities = XPresentQueryCapabilities(dpy, screen_root);
+
+        printf("  screen #%d capabilities: 0x%x (", i, capabilities);
+        print_present_capabilities(capabilities);
+        puts(")");
+    }
+
+    return 1;
+}
+#endif /* XPRESENT */
+
 /* utilities to manage the list of recognized extensions */
 
 
@@ -1400,6 +1494,9 @@ static ExtensionPrintInfo known_extensions[] =
 #endif
 #ifdef DMX
     {"DMX", print_dmx_info, False},
+#endif
+#ifdef PRESENT
+    {"Present", print_present_info, False},
 #endif
     /* add new extensions here */
 };
