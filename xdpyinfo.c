@@ -144,14 +144,12 @@ in this Software without prior written authorization from The Open Group.
 static char *ProgramName;
 static Bool queryExtensions = False;
 
-#if defined(XF86MISC) || defined(XFreeXDGA)
+#if defined(XF86MISC)
 static int
 silent_errors(_X_UNUSED Display *dpy, _X_UNUSED XErrorEvent *ev)
 {
     return 0;
 }
-
-static int (*old_handler)(Display *, XErrorEvent *) = NULL;
 #endif
 
 static int print_event_mask(char *buf, int lastcol, int indent, long mask);
@@ -708,10 +706,35 @@ print_shape_info(Display *dpy, const char *extname)
 
 #ifdef XFreeXDGA
 static int
+catch_dga_errors(Display *dpy, XErrorEvent *event)
+{
+    char error_name[128];
+    char request_name[128];
+    char code[64];
+
+    XGetErrorText(dpy, event->error_code, error_name, sizeof(error_name));
+    if (event->request_code < 128) {
+        snprintf(code, sizeof(code), "%d", event->request_code);
+        XGetErrorDatabaseText(dpy, "XRequest", code, "",
+                              request_name, sizeof(request_name));
+    } else {
+        snprintf(code, sizeof(code), "%s.%d", "XFree86-DGA", event->minor_code);
+        XGetErrorDatabaseText(dpy, "XRequest", code, "",
+                              request_name, sizeof(request_name));
+    }
+
+    printf("  DGA: %s returned error: %s\n", request_name, error_name);
+    return 0;
+}
+
+static int
 print_dga_info(Display *dpy, const char *extname)
 {
     unsigned int offset;
     int majorrev, minorrev, width, bank, ram, flags;
+    XErrorHandler old_handler;
+
+    old_handler = XSetErrorHandler(catch_dga_errors);
 
     if (!XF86DGAQueryVersion(dpy, &majorrev, &minorrev))
 	return 0;
@@ -723,8 +746,6 @@ print_dga_info(Display *dpy, const char *extname)
 	printf("  DGA not available on screen %d.\n", DefaultScreen(dpy));
 	return 1;
     }
-
-    old_handler = XSetErrorHandler(silent_errors);
 
     if (!XF86DGAGetVideoLL(dpy, DefaultScreen(dpy), &offset,
 			    &width, &bank, &ram))
@@ -869,6 +890,7 @@ static int
 print_XF86Misc_info(Display *dpy, const char *extname)
 {
     int majorrev, minorrev;
+    XErrorHandler old_handler;
 
     if (!XF86MiscQueryVersion(dpy, &majorrev, &minorrev))
 	return 0;
