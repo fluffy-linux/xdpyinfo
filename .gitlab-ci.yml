@@ -4,7 +4,7 @@
 # Please see the ci-templates documentation for details:
 # https://freedesktop.pages.freedesktop.org/ci-templates/
 
-.templates_sha: &template_sha 185ede0e9b9b1924b92306ab8b882a6294e92613 # see https://docs.gitlab.com/ee/ci/yaml/#includefile
+.templates_sha: &template_sha ef5e4669b7500834a17ffe9277e15fbb6d977fff # see https://docs.gitlab.com/ee/ci/yaml/#includefile
 
 
 include:
@@ -31,8 +31,17 @@ variables:
   # The tag should be updated each time the list of packages is updated.
   # Changing a tag forces the associated image to be rebuilt.
   # Note: the tag has no meaning, we use a date format purely for readability
-  FDO_DISTRIBUTION_TAG:  '2023-10-13.0'
-  FDO_DISTRIBUTION_PACKAGES:  'git gcc pkgconf autoconf automake make xutils-dev libxext-dev libx11-dev libxtst-dev libx11-xcb-dev libxcb1-dev x11proto-dev libxxf86vm-dev libxxf86dga-dev libxi-dev libxrender-dev libxcomposite-dev libxinerama-dev libdmx-dev libc-dev xz-utils'
+  FDO_DISTRIBUTION_TAG: '2025-03-07.0'
+  # minimal set of packages required to build and install either way
+  BASE_PACKAGES: 'git gcc clang pkgconf xutils-dev libxext-dev libx11-dev libxtst-dev libx11-xcb-dev libxcb1-dev x11proto-dev libxxf86vm-dev libxxf86dga-dev libxi-dev libxrender-dev libxcomposite-dev libxinerama-dev libdmx-dev libxpresent-dev libxrandr-dev libc-dev xz-utils'
+  # packages needed to build and install with each set of tools
+  AUTOTOOLS_PACKAGES: 'autoconf automake make'
+  MESON_PACKAGES: 'meson ninja-build'
+  # extra packages we need for comparing autotools & meson builds
+  EXTRA_PACKAGES: 'diffoscope diffutils findutils jq'
+  FDO_DISTRIBUTION_PACKAGES: $BASE_PACKAGES $AUTOTOOLS_PACKAGES $MESON_PACKAGES $EXTRA_PACKAGES
+  # Debian stable currently only has meson 1.0.1, this script upgrades it
+  FDO_DISTRIBUTION_EXEC:     'env FDO_CI_CONCURRENT=${FDO_CI_CONCURRENT} bash .gitlab-ci/debian-install.sh'
 
 #
 # Verify that commit messages are as expected, signed-off, etc.
@@ -81,9 +90,9 @@ container-prep:
 
 
 #
-# The default build, runs on the image built above.
+# The autotools build, runs on the image built above.
 #
-build:
+autotools:
   stage: build
   extends:
     - .fdo.distribution-image@debian
@@ -95,6 +104,7 @@ build:
     - make
     - make check
     - make distcheck
+    - mv xdpyinfo-*.tar.gz ..
     - popd > /dev/null
   artifacts:
     name: "automake-logs-$CI_JOB_NAME"
@@ -102,3 +112,70 @@ build:
     expire_in: 1 week
     paths:
       - _builddir/config.log
+      - xdpyinfo-*.tar.gz
+
+#
+# The meson build, runs on the image built above.
+#
+.meson_build:
+  stage: build
+  extends:
+    - .fdo.distribution-image@debian
+  script:
+    - CC="${CC}" meson setup _builddir --prefix="$PWD/_install"
+    - meson compile -C _builddir
+    - meson test -C _builddir
+    - meson install -C _builddir
+    - ./_install/bin/xdpyinfo -version
+
+# Run meson build with different compilers
+meson:
+  extends:
+    - .meson_build
+  parallel:
+    matrix:
+      - CC: ["gcc", "clang"]
+
+
+meson from tarball:
+  extends:
+    - .fdo.distribution-image@debian
+  stage: test
+  script:
+    - mkdir -p _tarball_build
+    - tar xf xdpyinfo-*.tar.gz -C _tarball_build
+    - cd _tarball_build/xdpyinfo-*
+    - meson setup _builddir
+    - meson compile -C _builddir
+    - meson test -C _builddir
+  needs:
+    - autotools
+
+compare meson and autotools:
+  extends:
+    - .fdo.distribution-image@debian
+  stage: test
+  script:
+    - mkdir -p $PWD/_meson_inst $PWD/_autotools_inst
+    - CFLAGS="-O2"
+      meson setup builddir --prefix=/usr --buildtype=plain
+    - meson compile -C builddir -v
+    - DESTDIR=$PWD/_meson_inst meson install -C builddir
+    - ./autogen.sh --prefix=/usr
+      CFLAGS="-O2 -D_FILE_OFFSET_BITS=64"
+    - make V=1 && make install DESTDIR=$PWD/_autotools_inst
+    # get rid of expected differences between the two
+    - find $PWD/_meson_inst $PWD/_autotools_inst
+      -exec touch -h -r $PWD/_meson_inst/ {} \+
+    - diffoscope --text-color=always _autotools_inst _meson_inst
+
+check versions are in sync:
+  extends:
+    - .fdo.distribution-image@debian
+  stage: test
+  script:
+    - autoreconf -ivf
+    - ./configure --version | head -n 1 | sed -e 's/xdpyinfo configure //' > autotools.version
+    - meson introspect meson.build --projectinfo | jq -r '.version' > meson.version
+    - diff -u autotools.version meson.version ||
+      (echo "ERROR - autotools and meson versions not in sync" && false)
