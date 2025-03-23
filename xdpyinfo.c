@@ -1588,17 +1588,18 @@ print_marked_extensions(Display *dpy)
 }
 
 static void _X_NORETURN
-usage(void)
+usage(int exitstatus)
 {
     fprintf (stderr, "usage:  %s [options]\n%s", ProgramName,
              "-display displayname\tserver to query\n"
+             "-help\t\tprint program usage and exit\n"
              "-version\t\tprint program version and exit\n"
              "-queryExtensions\tprint info returned by XQueryExtension\n"
              "-ext all\t\tprint detailed info for all supported extensions\n"
              "-ext extension-name\tprint detailed info for extension-name if one of:\n     ");
     print_known_extensions(stderr);
     fprintf (stderr, "\n");
-    exit (1);
+    exit (exitstatus);
 }
 
 int
@@ -1617,7 +1618,7 @@ main(int argc, char *argv[])
 	    if (++i >= argc) {
 		fprintf (stderr, "%s: -display requires an argument\n",
 			 ProgramName);
-		usage ();
+		usage (EXIT_FAILURE);
 	    }
 	    displayname = argv[i];
 	} else if (!strncmp("-queryExtensions", arg, len)) {
@@ -1626,16 +1627,18 @@ main(int argc, char *argv[])
 	    if (++i >= argc) {
 		fprintf (stderr, "%s: -ext requires an argument\n",
 			 ProgramName);
-		usage ();
+		usage (EXIT_FAILURE);
 	    }
 	    mark_extension_for_printing(argv[i]);
         } else if (!strncmp("-version", arg, len)) {
             printf("%s\n", PACKAGE_STRING);
-            exit (0);
+            exit (EXIT_SUCCESS);
+        } else if (!strncmp("-help", arg, len)) {
+            usage (EXIT_SUCCESS);
 	} else {
 	    fprintf (stderr, "%s: unrecognized argument '%s'\n",
 		     ProgramName, arg);
-	    usage ();
+	    usage (EXIT_FAILURE);
 	}
     }
 
@@ -1643,7 +1646,7 @@ main(int argc, char *argv[])
     if (!dpy) {
 	fprintf (stderr, "%s:  unable to open display \"%s\".\n",
 		 ProgramName, XDisplayName (displayname));
-	exit (1);
+	exit (EXIT_FAILURE);
     }
 
     print_display_info (dpy);
@@ -1654,5 +1657,5 @@ main(int argc, char *argv[])
     print_marked_extensions(dpy);
 
     XCloseDisplay (dpy);
-    exit (0);
+    exit (EXIT_SUCCESS);
 }
