@@ -1630,10 +1630,12 @@ main(int argc, char *argv[])
 		usage (EXIT_FAILURE);
 	    }
 	    mark_extension_for_printing(argv[i]);
-        } else if (!strncmp("-version", arg, len)) {
+        } else if (!strncmp("-version", arg, len) ||
+                   !strncmp("--version", arg, len)) {
             printf("%s\n", PACKAGE_STRING);
             exit (EXIT_SUCCESS);
-        } else if (!strncmp("-help", arg, len)) {
+        } else if (!strncmp("-help", arg, len) ||
+                   !strncmp("--help", arg, len)) {
             usage (EXIT_SUCCESS);
 	} else {
 	    fprintf (stderr, "%s: unrecognized argument '%s'\n",
