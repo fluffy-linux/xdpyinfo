@@ -22,7 +22,7 @@
 .\" other dealings in this Software without prior written authorization
 .\" from The Open Group.
 .\"
-.TH XDPYINFO 1 __xorgversion__
+.TH XDPYINFO 1 2025-03-23 __xorgversion__
 .SH NAME
 xdpyinfo \- display information utility for X
 .SH SYNOPSIS
@@ -32,7 +32,6 @@ xdpyinfo \- display information utility for X
          [\fB\-help\fR | \fB\-version\fR]
 .fi
 .SH DESCRIPTION
-.PP
 .B Xdpyinfo
 is a utility for displaying information about an X server.  It is used to
 examine the
@@ -51,13 +50,12 @@ Detailed information about a particular extension is displayed with the
 \fBall\fP, information about all extensions supported by both \fBxdpyinfo\fP
 and the server is displayed.
 .PP
-If \fB-help\fP is specified, \fBxdpyinfo\fP prints its usage message and exits,
+If \fB\-help\fP is specified, \fBxdpyinfo\fP prints its usage message and exits,
 without contacting the X server.
 .PP
-If \fB-version\fP is specified, \fBxdpyinfo\fP prints its version and exits,
+If \fB\-version\fP is specified, \fBxdpyinfo\fP prints its version and exits,
 without contacting the X server.
 .SH ENVIRONMENT
-.PP
 .TP 8
 .B DISPLAY
 To get the default host, display number, and screen.
