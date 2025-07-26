@@ -1592,7 +1592,7 @@ usage(int exitstatus)
 {
     fprintf (stderr, "usage:  %s [options]\n%s", ProgramName,
              "-display displayname\tserver to query\n"
-             "-help\t\tprint program usage and exit\n"
+             "-help\t\t\tprint program usage and exit\n"
              "-version\t\tprint program version and exit\n"
              "-queryExtensions\tprint info returned by XQueryExtension\n"
              "-ext all\t\tprint detailed info for all supported extensions\n"
