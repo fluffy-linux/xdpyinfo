@@ -25,7 +25,7 @@
 project(
   'xdpyinfo',
   'c',
-  version: '1.3.4',
+  version: '1.4.0',
   license: 'MIT-open-group',
   license_files: 'COPYING',
   meson_version: '>= 1.1.0',
